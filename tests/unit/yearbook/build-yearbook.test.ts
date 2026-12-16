@@ -100,4 +100,18 @@ describe('buildYearbook', () => {
     expect(a?.comments).toHaveLength(1)
     expect(y.months.find(m => m.month === 3)?.quote).toMatchObject({ runLogId: 'a' })
   })
+
+  it('picks the most frequent place of the month (trimmed, ties → earliest seen)', () => {
+    const y = buildYearbook(input({
+      runs: [
+        run({ id: 'a', location: '한강' }),
+        run({ id: 'b', location: ' 오금천 ' }),
+        run({ id: 'c', location: '오금천' }),
+        run({ id: 'd', location: '' }),
+        run({ id: 'e', date: '2026-04-01', location: '' }),
+      ],
+    }))
+    expect(y.months.find(m => m.month === 3)?.topPlace).toBe('오금천')
+    expect(y.months.find(m => m.month === 4)?.topPlace).toBeNull()
+  })
 })

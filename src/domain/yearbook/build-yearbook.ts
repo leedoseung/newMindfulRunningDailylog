@@ -21,6 +21,8 @@ export type YearbookMonth = {
   /** 표지 사진을 가져온 일지 */
   photo: YearbookEntry | null
   quote: QuotePick | null
+  /** 이 달에 가장 자주 달린 곳 (장소를 적은 일지가 없으면 null) */
+  topPlace: string | null
   runs: YearbookEntry[]
 }
 
@@ -60,6 +62,18 @@ function countBy(items: Array<{ runLogId: string }>): Map<string, number> {
   return out
 }
 
+/** 가장 많이 적힌 장소 — 같으면 먼저 나온 곳. */
+function topPlace(runs: Array<{ location: string }>): string | null {
+  const counts = new Map<string, number>()
+  for (const r of runs) {
+    const place = r.location.trim()
+    if (place) counts.set(place, (counts.get(place) ?? 0) + 1)
+  }
+  let best: string | null = null
+  for (const [place, n] of counts) if (best === null || n > (counts.get(best) ?? 0)) best = place
+  return best
+}
+
 export function buildYearbook(input: YearbookInput): Yearbook {
   const likeCounts = countBy(input.likes)
   const commentCounts = countBy(input.comments)
@@ -85,6 +99,7 @@ export function buildYearbook(input: YearbookInput): Yearbook {
       month: s.month,
       quote: s.quote,
       photo: resolveMonthPhoto(entries, s.quote?.runLogId ?? null),
+      topPlace: topPlace(entries),
       runs: entries,
     }
   })

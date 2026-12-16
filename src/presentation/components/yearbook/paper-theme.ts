@@ -30,6 +30,9 @@ export const letterSheetStyle = {
   boxShadow: '0 6px 18px rgba(60,40,20,0.10)',
 } as const
 
+/** 사진 없는 달의 손글씨 쪽지 (폴라로이드와 같은 자리·크기) */
+export const noteStyle = { background: '#fffbea', border: `1px solid ${paper.line}` } as const
+
 /** 폴라로이드 틀 그림자 + 기울기 */
 export function polaroidStyle(tiltDeg: number) {
   return { transform: `rotate(${tiltDeg}deg)`, boxShadow: '0 10px 24px rgba(60,40,20,0.18)' } as const

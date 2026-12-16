@@ -41,6 +41,26 @@ describe('<YearbookBook>', () => {
     expect(screen.getAllByText('숨이 찼다').length).toBeGreaterThan(0)
   })
 
+  it('fills a photo-less month cover with a handwritten note: quote, run count and most-run place', () => {
+    const noPhoto = buildYearbook({
+      memberId: 'me',
+      memberName: '가람',
+      runs: [
+        run({ id: 'x', date: '2026-03-02', thoughtAfter: '봄바람이 좋았다', location: '오금천' }),
+        run({ id: 'y', date: '2026-03-09', location: '오금천' }),
+      ],
+      comments: [],
+      likes: [],
+    })
+    render(<YearbookBook {...base} yearbook={noPhoto} />)
+    const mar = screen.getByRole('region', { name: '3월' })
+    expect(within(mar).queryByRole('img')).not.toBeInTheDocument()
+    const note = within(mar).getByRole('figure', { name: '3월 쪽지' })
+    expect(note).toHaveTextContent('봄바람이 좋았다')
+    expect(note).toHaveTextContent('이 달 2번 달렸어요')
+    expect(note).toHaveTextContent('자주 달린 곳 오금천')
+  })
+
   it('lays out before/during/after as label + text columns so wrapped lines stay aligned', () => {
     render(<YearbookBook {...base} />)
     const entry = screen.getByRole('article', { name: '첫 런' })

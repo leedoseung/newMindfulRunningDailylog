@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { Yearbook, YearbookEntry, YearbookMonth } from '@/domain/yearbook/build-yearbook'
 import type { YearbookRun } from '@/domain/yearbook/types'
 import { formatDay, shortDay } from './format'
-import { monthCountLabel, monthSpanLabel, paper, pen, polaroidStyle, ruledLines, serif } from './paper-theme'
+import { monthCountLabel, monthSpanLabel, noteStyle, paper, pen, polaroidStyle, ruledLines, serif } from './paper-theme'
 import { YEARBOOK_MONTHS } from '@/domain/yearbook/open-date'
 import { quoteCandidates } from '@/domain/yearbook/month-quote'
 import type { Reflection } from '@/domain/yearbook/reflection'
@@ -143,16 +143,35 @@ function MonthChapter({ month: m }: { month: YearbookMonth }) {
             <p className={`${pen.className} m-0 mt-3 text-center text-[22px]`} style={{ color: paper.sub }}>{shortDay(photoRun.date)}{photoRun.location ? `, ${photoRun.location}` : ''}</p>
           </div>
         )}
-        {m.quote === null
-          ? <p className={`${serif.className} m-0 text-center text-[17px] leading-relaxed`} style={{ color: paper.sub }}>쉬어간 달.<br />그래도, 다시 돌아왔죠.</p>
-          : <p className={`${serif.className} m-0 px-4 text-center text-[21px] leading-relaxed`}>“{m.quote.quote}”</p>}
-        {m.runs.length > 0 && <p className="m-0 text-xs" style={{ color: paper.faint }}>이 달의 한 문장 · {m.runs.length}편의 기록</p>}
+        {!photoRun && m.quote && <NoteCover month={m} quote={m.quote.quote} />}
+        {m.quote === null && (
+          <p className={`${serif.className} m-0 text-center text-[17px] leading-relaxed`} style={{ color: paper.sub }}>쉬어간 달.<br />그래도, 다시 돌아왔죠.</p>
+        )}
+        {photoRun && m.quote && <p className={`${serif.className} m-0 px-4 text-center text-[21px] leading-relaxed`}>“{m.quote.quote}”</p>}
+        {photoRun && <p className="m-0 text-xs" style={{ color: paper.faint }}>이 달의 한 문장 · {m.runs.length}편의 기록</p>}
       </div>
 
       <div className="mt-8 space-y-5">
         {m.runs.map(r => <Entry key={r.id} run={r} />)}
       </div>
     </section>
+  )
+}
+
+/** 사진이 없는 달의 표지 — 폴라로이드 자리에 같은 크기의 손글씨 쪽지. */
+function NoteCover({ month: m, quote }: { month: YearbookMonth; quote: string }) {
+  return (
+    <figure aria-label={`${m.month}월 쪽지`} className="relative m-0 w-[270px] px-6 pb-6 pt-9" style={{ ...noteStyle, ...polaroidStyle(1.5) }}>
+      {/* 쪽지를 붙인 마스킹 테이프 */}
+      <span aria-hidden className="absolute left-1/2 top-[-10px] h-6 w-24 -translate-x-1/2 rotate-[-3deg]" style={{ background: 'rgba(160,82,45,0.18)' }} />
+      <blockquote className={`${pen.className} m-0 min-h-[160px] whitespace-pre-line text-[25px] leading-[32px]`} style={{ backgroundImage: ruledLines }}>
+        {quote}
+      </blockquote>
+      <figcaption className={`${serif.className} mt-4 text-center text-[12px] leading-relaxed`} style={{ color: paper.sub }}>
+        이 달 {m.runs.length}번 달렸어요
+        {m.topPlace && <><br />자주 달린 곳 {m.topPlace}</>}
+      </figcaption>
+    </figure>
   )
 }
 

@@ -7,6 +7,7 @@
 | `daily-pass-check` | 매일 00:00 (UTC 15:00) | (1) `upcoming → active` 시즌 자동 전환. (2) 어제 0개 미달성자 → 면죄권 잔여>0 = 자동 차감 + `mark_mission_log_pass`; 잔여=0 = `failed_at` 기록 |
 | `issue-completion-badges` | 매일 01:00 (UTC 16:00) | 시즌 종료일 다음 날 → 활성 참가자 중 `count>=100 OR used_pass` 일수 == `duration_days` 인 멤버에게 `completed_at` + `grant_challenge_badge` RPC + 시즌 `status='ended'` |
 | `mission-reminder` (P4) | 매일 20:00 (UTC 11:00) | 오늘 카운트 0인 참가자에게 Web Push 발송 |
+| `yearbook-open` | 2026-12-28 08:00 1회 (UTC 12-27 23:00) | 연말 러닝 일지 공개 알림 → `/yearbook/2026`. cron 이 실행 후 스스로 unschedule (`20261218_cron_yearbook_open.sql`) |
 
 ## 배포
 

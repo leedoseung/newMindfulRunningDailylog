@@ -9,6 +9,8 @@ import { getAuthFromHeaders } from '@/infrastructure/supabase/server-auth'
 import { HomeFeed } from '@/presentation/components/home/home-feed'
 import type { CrewMember, WeeklyBar } from '@/presentation/components/home/home-feed'
 import { DiaryEntryBanner } from '@/presentation/components/home/diary-entry-banner'
+import { YearbookBanner } from '@/presentation/components/home/yearbook-banner'
+import { showYearbookBanner, YEARBOOK_YEAR } from '@/domain/yearbook/open-date'
 import { ChallengeAnnouncementBanner } from '@/presentation/components/home/challenge-announcement-banner'
 import { AppHeader } from '@/presentation/components/layout/app-header'
 import { kstToday } from '@/lib/kst'
@@ -111,6 +113,10 @@ export default async function HomePage() {
         : curDay >= 25 && thisMonthRunCount > 0
           ? 'current'
           : null
+  const yearbookRunCount = memberId
+    ? myRuns.filter(r => r.date.startsWith(`${YEARBOOK_YEAR}-`)).length
+    : 0
+  const showYearbook = showYearbookBanner(todayKst, yearbookRunCount > 0)
   const showH1DashboardBanner = todayKst <= '2026-09-07'
   const showSeasonWrapBanner = todayKst >= '2026-09-23' && todayKst <= '2026-10-15'
 
@@ -166,6 +172,8 @@ export default async function HomePage() {
           />
         </div>
       )}
+
+      {showYearbook && <YearbookBanner year={YEARBOOK_YEAR} runCount={yearbookRunCount} />}
 
       {diaryBannerVariant === 'previous' && (
         <DiaryEntryBanner

@@ -46,3 +46,42 @@ describe('requireAdmin', () => {
     await expect(requireAdmin()).resolves.toEqual({ userId: 'u1', memberId: 'm1' })
   })
 })
+
+describe('adminGuardResponse', () => {
+  it('returns null for an admin', async () => {
+    const { adminGuardResponse } = await import('@/infrastructure/supabase/require-admin')
+    ;(getServerAuth as ReturnType<typeof vi.fn>).mockResolvedValue({ userId: 'u', memberId: 'm' })
+    mockAdminClient({ is_admin: true })
+    expect(await adminGuardResponse()).toBeNull()
+  })
+
+  it('returns 401 when unauthenticated', async () => {
+    const { adminGuardResponse } = await import('@/infrastructure/supabase/require-admin')
+    ;(getServerAuth as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+    const res = await adminGuardResponse()
+    expect(res?.status).toBe(401)
+    expect(await res?.json()).toEqual({ error: 'UNAUTHENTICATED' })
+  })
+
+  it('returns 403 when not admin', async () => {
+    const { adminGuardResponse } = await import('@/infrastructure/supabase/require-admin')
+    ;(getServerAuth as ReturnType<typeof vi.fn>).mockResolvedValue({ userId: 'u', memberId: 'm' })
+    mockAdminClient({ is_admin: false })
+    const res = await adminGuardResponse()
+    expect(res?.status).toBe(403)
+    expect(await res?.json()).toEqual({ error: 'NOT_ADMIN' })
+  })
+})
+
+describe('isAdmin', () => {
+  it('true for admin, false for non-admin or logged out', async () => {
+    const { isAdmin } = await import('@/infrastructure/supabase/require-admin')
+    ;(getServerAuth as ReturnType<typeof vi.fn>).mockResolvedValue({ userId: 'u', memberId: 'm' })
+    mockAdminClient({ is_admin: true })
+    expect(await isAdmin()).toBe(true)
+    mockAdminClient({ is_admin: false })
+    expect(await isAdmin()).toBe(false)
+    ;(getServerAuth as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+    expect(await isAdmin()).toBe(false)
+  })
+})

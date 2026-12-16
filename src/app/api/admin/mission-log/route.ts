@@ -1,6 +1,6 @@
 // src/app/api/admin/mission-log/route.ts
 import { NextResponse } from 'next/server'
-import { requireAdmin, AdminGuardError } from '@/infrastructure/supabase/require-admin'
+import { adminGuardResponse } from '@/infrastructure/supabase/require-admin'
 import { createAdminClient } from '@/infrastructure/supabase/admin-client'
 import { AdminMissionLogRepository } from '@/infrastructure/supabase/admin-mission-log-repository'
 
@@ -31,15 +31,8 @@ function isValid(b: unknown): b is Body {
 
 export async function POST(req: Request) {
   // 어드민 인증 — 미인증 401, 비어드민 403
-  try {
-    await requireAdmin()
-  } catch (err) {
-    if (err instanceof AdminGuardError) {
-      const status = err.code === 'UNAUTHENTICATED' ? 401 : 403
-      return NextResponse.json({ error: err.code }, { status })
-    }
-    throw err
-  }
+  const denied = await adminGuardResponse()
+  if (denied) return denied
 
   // JSON 파싱 실패 → 400
   let body: unknown
@@ -100,15 +93,8 @@ export async function POST(req: Request) {
 // participation 의 모든 mission_log를 log_date 오름차순으로 반환
 export async function GET(req: Request) {
   // 어드민 인증 — 미인증 401, 비어드민 403
-  try {
-    await requireAdmin()
-  } catch (err) {
-    if (err instanceof AdminGuardError) {
-      const status = err.code === 'UNAUTHENTICATED' ? 401 : 403
-      return NextResponse.json({ error: err.code }, { status })
-    }
-    throw err
-  }
+  const denied = await adminGuardResponse()
+  if (denied) return denied
 
   const participationId = new URL(req.url).searchParams.get('participationId')
   if (!participationId) return NextResponse.json({ error: 'MISSING_PARTICIPATION_ID' }, { status: 400 })

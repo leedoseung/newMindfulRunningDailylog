@@ -1,6 +1,6 @@
 // src/app/api/admin/participations/route.ts
 import { NextResponse } from 'next/server'
-import { requireAdmin, AdminGuardError } from '@/infrastructure/supabase/require-admin'
+import { adminGuardResponse } from '@/infrastructure/supabase/require-admin'
 import { createAdminClient } from '@/infrastructure/supabase/admin-client'
 
 type Row = {
@@ -14,15 +14,8 @@ type Row = {
 
 export async function GET(req: Request) {
   // 어드민 인증 — 미인증 401, 비어드민 403
-  try {
-    await requireAdmin()
-  } catch (err) {
-    if (err instanceof AdminGuardError) {
-      const status = err.code === 'UNAUTHENTICATED' ? 401 : 403
-      return NextResponse.json({ error: err.code }, { status })
-    }
-    throw err
-  }
+  const denied = await adminGuardResponse()
+  if (denied) return denied
 
   // memberId 쿼리 파라미터 없으면 400
   const memberId = new URL(req.url).searchParams.get('memberId')

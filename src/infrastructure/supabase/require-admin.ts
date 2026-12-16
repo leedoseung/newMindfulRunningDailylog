@@ -23,3 +23,28 @@ export async function requireAdmin(): Promise<{ userId: string; memberId: string
 
   return { userId: auth.userId, memberId: auth.memberId }
 }
+
+/** API 라우트용: 관리자면 null, 아니면 401(미인증)/403(비관리자) 응답. */
+export async function adminGuardResponse(): Promise<Response | null> {
+  try {
+    await requireAdmin()
+    return null
+  } catch (err) {
+    if (err instanceof AdminGuardError) {
+      const status = err.code === 'UNAUTHENTICATED' ? 401 : 403
+      return Response.json({ error: err.code }, { status })
+    }
+    throw err
+  }
+}
+
+/** 페이지용: 관리자 여부만 필요할 때 (예외 없이 boolean). */
+export async function isAdmin(): Promise<boolean> {
+  try {
+    await requireAdmin()
+    return true
+  } catch (err) {
+    if (err instanceof AdminGuardError) return false
+    throw err
+  }
+}

@@ -1,19 +1,12 @@
 // src/app/api/admin/members/search/route.ts
 import { NextResponse } from 'next/server'
-import { requireAdmin, AdminGuardError } from '@/infrastructure/supabase/require-admin'
+import { adminGuardResponse } from '@/infrastructure/supabase/require-admin'
 import { createAdminClient } from '@/infrastructure/supabase/admin-client'
 
 export async function GET(req: Request) {
   // 어드민 인증 — 미인증 401, 비어드민 403
-  try {
-    await requireAdmin()
-  } catch (err) {
-    if (err instanceof AdminGuardError) {
-      const status = err.code === 'UNAUTHENTICATED' ? 401 : 403
-      return NextResponse.json({ error: err.code }, { status })
-    }
-    throw err
-  }
+  const denied = await adminGuardResponse()
+  if (denied) return denied
 
   // q 파라미터 누락 → 400
   const q = new URL(req.url).searchParams.get('q')?.trim()

@@ -1,10 +1,8 @@
 // tests/integration/api/admin-members-search.test.ts
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/infrastructure/supabase/require-admin', () => ({
-  requireAdmin: vi.fn(),
-  AdminGuardError: class extends Error { constructor(public code: string) { super(code) } },
-}))
+vi.mock('@/infrastructure/supabase/require-admin', async () =>
+  (await import('../../helpers/require-admin-mock')).requireAdminMockModule())
 vi.mock('@/infrastructure/supabase/admin-client', () => ({
   createAdminClient: vi.fn(),
 }))

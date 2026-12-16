@@ -1,5 +1,6 @@
 // src/presentation/components/yearbook/yearbook-book.tsx
 // 멤버 연말 일지 — "종이 다이어리" 한 권. 모바일 390px 기준, 인쇄(A5) 시 월마다 새 페이지.
+import { Fragment } from 'react'
 import Link from 'next/link'
 import type { Yearbook, YearbookEntry, YearbookMonth } from '@/domain/yearbook/build-yearbook'
 import type { YearbookRun } from '@/domain/yearbook/types'
@@ -160,26 +161,38 @@ const THOUGHT_LABELS = [['thoughtBefore', '전'], ['thoughtDuring', '중'], ['th
 function Entry({ run: r }: { run: YearbookEntry }) {
   const meta = [r.runTime, r.durationMin > 0 ? `${r.durationMin}분` : '', r.location.trim()].filter(Boolean).join(' · ')
   return (
-    <article className="yb-entry px-5 pb-5 pt-5" style={{ background: paper.sheet, border: `1px solid ${paper.line}`, borderRadius: 4 }}>
+    <article aria-labelledby={`yb-run-${r.id}`} className="yb-entry px-5 pb-5 pt-5" style={{ background: paper.sheet, border: `1px solid ${paper.line}`, borderRadius: 4 }}>
       <div className="flex items-baseline justify-between gap-3">
         <p className={`${pen.className} m-0 text-[24px]`} style={{ color: paper.accent }}>{formatDay(r.date)}</p>
         {meta && <p className="m-0 shrink-0 text-xs" style={{ color: paper.faint }}>{meta}</p>}
       </div>
-      <h3 className={`${serif.className} m-0 mt-2 text-[17px] font-bold`}>{r.title}</h3>
+      <h3 id={`yb-run-${r.id}`} className={`${serif.className} m-0 mt-2 text-[17px] font-bold`}>{r.title}</h3>
       {r.photoUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={r.photoUrl} alt="" loading="lazy" decoding="async" className="mt-3 aspect-[4/3] w-full rounded-sm object-cover" />
       )}
-      <div className="mt-3 text-[15px] leading-8" style={{ backgroundImage: ruledLines }}>
+      {/* 라벨 | 본문 2열 — 줄이 바뀌어도 본문 첫 글자 위치에 맞춰 이어짐 */}
+      <dl
+        className="m-0 mt-3 grid grid-cols-[auto_1fr] gap-x-2.5 text-[15px] leading-8"
+        style={{ backgroundImage: ruledLines }}
+      >
         {THOUGHT_LABELS.map(([key, label]) => {
           const t = r[key].trim()
           return t ? (
-            <p key={key} className="m-0 whitespace-pre-line">
-              <b className="mr-1 font-medium" style={{ color: paper.sub }}>{label}</b>{t}
-            </p>
+            <Fragment key={key}>
+              <dt className="flex h-8 items-center">
+                <span
+                  className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-[12px] font-semibold leading-none"
+                  style={{ background: paper.rule, color: paper.accent }}
+                >
+                  {label}
+                </span>
+              </dt>
+              <dd className="m-0 whitespace-pre-line break-keep">{t}</dd>
+            </Fragment>
           ) : null
         })}
-      </div>
+      </dl>
       {(r.likeCount > 0 || r.commentCount > 0) && (
         <p className="m-0 mt-2 text-xs" style={{ color: paper.faint }}>♥ {r.likeCount} · 댓글 {r.commentCount}</p>
       )}

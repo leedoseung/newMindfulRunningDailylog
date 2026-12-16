@@ -41,6 +41,13 @@ describe('<YearbookBook>', () => {
     expect(screen.getAllByText('숨이 찼다').length).toBeGreaterThan(0)
   })
 
+  it('lays out before/during/after as label + text columns so wrapped lines stay aligned', () => {
+    render(<YearbookBook {...base} />)
+    const entry = screen.getByRole('article', { name: '첫 런' })
+    expect(within(entry).getAllByRole('term').map(t => t.textContent)).toEqual(['전', '후'])
+    expect(within(entry).getAllByRole('definition').map(d => d.textContent)).toEqual(['잘할 수 있을까', '숨이 찼다'])
+  })
+
   it('shows the month cover photo and quote, and a rest note for empty months', () => {
     render(<YearbookBook {...base} />)
     const feb = screen.getByRole('region', { name: '2월' })

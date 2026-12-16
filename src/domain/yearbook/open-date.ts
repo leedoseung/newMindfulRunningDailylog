@@ -27,3 +27,8 @@ export const YEARBOOK_BANNER_UNTIL_KST = '2027-01-31'
 export function showYearbookBanner(todayKst: string, ranThisYear: boolean): boolean {
   return ranThisYear && isYearbookOpen(todayKst, false) && todayKst <= YEARBOOK_BANNER_UNTIL_KST
 }
+
+/** 프로필의 "나의 일지" 링크 — 공개일부터 계속(배너와 달리 끝이 없음), 그 해 일지를 쓴 멤버에게만. */
+export function showYearbookLink(todayKst: string, ranThisYear: boolean): boolean {
+  return ranThisYear && isYearbookOpen(todayKst, false)
+}

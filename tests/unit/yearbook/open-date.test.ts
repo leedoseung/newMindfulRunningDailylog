@@ -36,3 +36,13 @@ describe('showYearbookBanner', () => {
     expect(showYearbookBanner('2026-12-28', false)).toBe(false)
   })
 })
+
+describe('showYearbookLink', () => {
+  it('shows from the open date on (no end) to members who ran that year', async () => {
+    const { showYearbookLink } = await import('@/domain/yearbook/open-date')
+    expect(showYearbookLink('2026-12-27', true)).toBe(false)
+    expect(showYearbookLink('2026-12-28', true)).toBe(true)
+    expect(showYearbookLink('2027-06-01', true)).toBe(true)
+    expect(showYearbookLink('2026-12-28', false)).toBe(false)
+  })
+})

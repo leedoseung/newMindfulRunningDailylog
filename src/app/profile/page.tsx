@@ -6,6 +6,9 @@ import { ProfileView } from '@/presentation/components/profile/profile-view'
 import { ChallengeBadge, type Badge } from '@/presentation/components/profile/challenge-badge'
 import { NotificationSettings } from '@/presentation/components/profile/notification-settings'
 import { redirect } from 'next/navigation'
+import { YearbookProfileLink } from '@/presentation/components/profile/yearbook-link'
+import { YEARBOOK_YEAR, showYearbookLink } from '@/domain/yearbook/open-date'
+import { yearbookToday } from '@/lib/yearbook-today'
 import type { RunLog } from '@/domain/entities/run-log'
 
 function computeStats(runs: RunLog[]) {
@@ -63,6 +66,7 @@ export default async function ProfilePage() {
   }
 
   const badges = Array.isArray(m.challenge_badges) ? m.challenge_badges : []
+  const yearbookRunCount = myRuns.filter(r => r.date.startsWith(`${YEARBOOK_YEAR}-`)).length
 
   return (
     <>
@@ -76,6 +80,9 @@ export default async function ProfilePage() {
         memberName={m.name}
         memberAvatarUrl={m.avatar_url ?? ''}
       />
+      {showYearbookLink(yearbookToday(), yearbookRunCount > 0) && (
+        <YearbookProfileLink year={YEARBOOK_YEAR} runCount={yearbookRunCount} />
+      )}
       <ChallengeBadge badges={badges} />
       <NotificationSettings />
     </>

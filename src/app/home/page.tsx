@@ -11,6 +11,7 @@ import type { CrewMember, WeeklyBar } from '@/presentation/components/home/home-
 import { DiaryEntryBanner } from '@/presentation/components/home/diary-entry-banner'
 import { YearbookBanner } from '@/presentation/components/home/yearbook-banner'
 import { showYearbookBanner, YEARBOOK_YEAR } from '@/domain/yearbook/open-date'
+import { yearbookToday } from '@/lib/yearbook-today'
 import { ChallengeAnnouncementBanner } from '@/presentation/components/home/challenge-announcement-banner'
 import { AppHeader } from '@/presentation/components/layout/app-header'
 import { kstToday } from '@/lib/kst'
@@ -116,7 +117,7 @@ export default async function HomePage() {
   const yearbookRunCount = memberId
     ? myRuns.filter(r => r.date.startsWith(`${YEARBOOK_YEAR}-`)).length
     : 0
-  const showYearbook = showYearbookBanner(todayKst, yearbookRunCount > 0)
+  const showYearbook = showYearbookBanner(yearbookToday(), yearbookRunCount > 0)
   const showH1DashboardBanner = todayKst <= '2026-09-07'
   const showSeasonWrapBanner = todayKst >= '2026-09-23' && todayKst <= '2026-10-15'
 

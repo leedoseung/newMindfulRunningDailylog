@@ -7,11 +7,9 @@ function repo(names: Record<string, string> = { me: '가람', other: '나래' })
   return {
     getMemberName: vi.fn(async (id: string) => names[id] ?? null),
     listRunsFull: vi.fn(async () => []),
-    listQuotes: vi.fn(async () => []),
-    listPhotos: vi.fn(async () => []),
     listComments: vi.fn(async () => []),
     listLikes: vi.fn(async () => []),
-    getLetter: vi.fn(async () => ({ body: '고마워요', updatedAt: 't' })),
+    getReflection: vi.fn(async () => ({ answers: { meaning: '숨' }, noteToAdmin: null })),
   }
 }
 
@@ -37,7 +35,7 @@ describe('GetYearbookPageUseCase', () => {
     expect(await uc.execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: BEFORE }))
       .toEqual({ kind: 'sealed', name: '가람', daysLeft: 8 })
     expect(r.listRunsFull).not.toHaveBeenCalled()
-    expect(r.getLetter).not.toHaveBeenCalled()
+    expect(r.getReflection).not.toHaveBeenCalled()
   })
 
   it('shows the viewer their own yearbook after the open date', async () => {
@@ -46,10 +44,11 @@ describe('GetYearbookPageUseCase', () => {
     const out = await uc.execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: AFTER })
     expect(out.kind).toBe('book')
     expect(r.listRunsFull).toHaveBeenCalledWith('me', 2026)
-    expect(r.getLetter).toHaveBeenCalledWith('me', 2026)
+    expect(r.getReflection).toHaveBeenCalledWith('me', 2026)
     if (out.kind === 'book') {
       expect(out.yearbook.name).toBe('가람')
-      expect(out.yearbook.letter).toBe('고마워요')
+      expect(out.reflection).toEqual({ answers: { meaning: '숨' }, noteToAdmin: null })
+      expect(out.canWriteReflection).toBe(true)
       expect(out.previewOf).toBeNull()
     }
   })
@@ -68,12 +67,27 @@ describe('GetYearbookPageUseCase', () => {
     const out = await uc.execute({ year: 2026, viewerMemberId: 'me', previewMemberId: 'other', today: BEFORE })
     expect(out.kind).toBe('book')
     expect(r.listRunsFull).toHaveBeenCalledWith('other', 2026)
-    if (out.kind === 'book') expect(out.previewOf).toBe('나래')
+    if (out.kind === 'book') {
+      expect(out.previewOf).toBe('나래')
+      expect(out.canWriteReflection).toBe(false) // 미리보기에서는 남의 회고를 쓰지 않음
+    }
   })
 
   it('lets an admin see their own before the open date', async () => {
     const uc = new GetYearbookPageUseCase(repo(), async () => true)
     expect((await uc.execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: BEFORE })).kind).toBe('book')
+  })
+
+  it('admin viewing their own before open date cannot write yet', async () => {
+    const out = await new GetYearbookPageUseCase(repo(), async () => true)
+      .execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: BEFORE })
+    expect(out.kind === 'book' && out.canWriteReflection).toBe(false)
+  })
+
+  it('reflection is read-only after the edit period ends', async () => {
+    const out = await new GetYearbookPageUseCase(repo(), async () => false)
+      .execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: '2027-02-01' })
+    expect(out.kind === 'book' && out.canWriteReflection).toBe(false)
   })
 
   it('404 when the previewed member does not exist', async () => {

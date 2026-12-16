@@ -9,7 +9,7 @@ import { YearbookRepository } from '@/infrastructure/supabase/yearbook-repositor
 import { GetYearbookPageUseCase } from '@/application/use-cases/get-yearbook-page'
 import { YearbookBook } from '@/presentation/components/yearbook/yearbook-book'
 import { YearbookSealed } from '@/presentation/components/yearbook/yearbook-sealed'
-import { kstToday } from '@/lib/kst'
+import { yearbookToday } from '@/lib/yearbook-today'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +31,7 @@ export default async function YearbookPage({ params, searchParams }: Props) {
     year: Number(year),
     viewerMemberId: auth?.memberId ?? null,
     previewMemberId: typeof preview === 'string' && preview ? preview : null,
-    today: kstToday(),
+    today: yearbookToday(),
   })
 
   switch (result.kind) {
@@ -42,6 +42,14 @@ export default async function YearbookPage({ params, searchParams }: Props) {
     case 'sealed':
       return <YearbookSealed name={result.name} daysLeft={result.daysLeft} />
     case 'book':
-      return <YearbookBook yearbook={result.yearbook} year={Number(year)} previewOf={result.previewOf} />
+      return (
+        <YearbookBook
+          yearbook={result.yearbook}
+          year={Number(year)}
+          previewOf={result.previewOf}
+          reflection={result.reflection}
+          canWriteReflection={result.canWriteReflection}
+        />
+      )
   }
 }

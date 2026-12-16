@@ -17,6 +17,9 @@ export const paper = {
   accent: '#a0522d',
 } as const
 
+/** sticky 헤더용 반투명 종이색 (paper.bg 와 같은 색) */
+export const paperBgTranslucent = 'rgba(246,240,228,0.94)'
+
 /** 줄 노트 배경 (32px 줄 간격) */
 export const ruledLines = `repeating-linear-gradient(to bottom, transparent 0, transparent 31px, ${paper.rule} 31px, ${paper.rule} 32px)`
 

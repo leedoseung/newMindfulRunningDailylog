@@ -4,12 +4,20 @@ import Link from 'next/link'
 import type { Yearbook, YearbookEntry, YearbookMonth } from '@/domain/yearbook/build-yearbook'
 import type { YearbookRun } from '@/domain/yearbook/types'
 import { formatDay, shortDay } from './format'
-import { letterSheetStyle, monthCountLabel, monthSpanLabel, paper, pen, polaroidStyle, ruledLines, serif } from './paper-theme'
+import { monthCountLabel, monthSpanLabel, paper, pen, polaroidStyle, ruledLines, serif } from './paper-theme'
 import { YEARBOOK_MONTHS } from '@/domain/yearbook/open-date'
 import { quoteCandidates } from '@/domain/yearbook/month-quote'
+import type { Reflection } from '@/domain/yearbook/reflection'
 import { PrintButton } from './print-button'
+import { ReflectionSection } from './reflection-section'
 
-type Props = { yearbook: Yearbook; year: number; previewOf: string | null }
+type Props = {
+  yearbook: Yearbook
+  year: number
+  previewOf: string | null
+  reflection: Reflection | null
+  canWriteReflection: boolean
+}
 
 const PRINT_CSS = `
 @media print {
@@ -23,8 +31,7 @@ const PRINT_CSS = `
 .yb-month { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
 `
 
-
-export function YearbookBook({ yearbook: y, year, previewOf }: Props) {
+export function YearbookBook({ yearbook: y, year, previewOf, reflection, canWriteReflection }: Props) {
   return (
     <main className="mx-auto max-w-xl pb-16" style={{ background: paper.bg, color: paper.ink, minHeight: '100dvh' }}>
       <style>{PRINT_CSS}</style>
@@ -92,21 +99,8 @@ export function YearbookBook({ yearbook: y, year, previewOf }: Props) {
         </section>
       )}
 
-      {/* 7. 운영자 편지 */}
-      {y.letter && (
-        <section aria-labelledby="yb-letter" className="yb-page px-5 py-14">
-          <div className="px-6 pb-6 pt-7" style={letterSheetStyle}>
-            <h2 id="yb-letter" className={`${pen.className} m-0 text-[30px] font-normal`} style={{ color: paper.accent }}>{y.name}에게</h2>
-            <p
-              className={`${pen.className} m-0 mt-2 whitespace-pre-line text-[23px] leading-[32px]`}
-              style={{ backgroundImage: ruledLines }}
-            >
-              {y.letter}
-            </p>
-            <p className={`${pen.className} m-0 mt-4 text-right text-[22px]`} style={{ color: paper.sub }}>{year}년 12월, 마인드풀러닝에서</p>
-          </div>
-        </section>
-      )}
+      {/* 7. 나의 회고 — 멤버가 직접 쓰는 마지막 장 */}
+      <ReflectionSection name={y.name} year={year} initial={reflection} canWrite={canWriteReflection} />
 
       <div className="flex justify-center px-8 pt-6"><PrintButton /></div>
     </main>
@@ -136,20 +130,19 @@ function Opening({ run }: { run: YearbookRun }) {
 
 function MonthChapter({ month: m }: { month: YearbookMonth }) {
   const labelId = `yb-month-${m.month}`
-  const photoRunId = m.photo.source === 'none' ? null : m.photo.runLogId
-  const photoRun = m.runs.find(r => r.id === photoRunId)
+  const photoRun = m.photo
   return (
     <section id={`m${m.month}`} aria-labelledby={labelId} className="yb-page yb-month px-4 pb-10 pt-12" style={{ borderTop: `1px dashed ${paper.line}` }}>
       <div className="flex flex-col items-center gap-5">
         <h2 id={labelId} className={`${serif.className} m-0 text-[52px] font-bold`} style={{ color: paper.accent }}>{m.month}월</h2>
-        {m.photo.source !== 'none' && (
+        {photoRun && (
           <div className="w-[270px] bg-white px-3 pb-11 pt-3" style={polaroidStyle(-2)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={m.photo.url} alt={`${m.month}월 표지 사진`} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
-            {photoRun && <p className={`${pen.className} m-0 mt-3 text-center text-[22px]`} style={{ color: paper.sub }}>{shortDay(photoRun.date)}{photoRun.location ? `, ${photoRun.location}` : ''}</p>}
+            <img src={photoRun.photoUrl} alt={`${m.month}월 표지 사진`} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+            <p className={`${pen.className} m-0 mt-3 text-center text-[22px]`} style={{ color: paper.sub }}>{shortDay(photoRun.date)}{photoRun.location ? `, ${photoRun.location}` : ''}</p>
           </div>
         )}
-        {m.quote.source === 'none'
+        {m.quote === null
           ? <p className={`${serif.className} m-0 text-center text-[17px] leading-relaxed`} style={{ color: paper.sub }}>쉬어간 달.<br />그래도, 다시 돌아왔죠.</p>
           : <p className={`${serif.className} m-0 px-4 text-center text-[21px] leading-relaxed`}>“{m.quote.quote}”</p>}
         {m.runs.length > 0 && <p className="m-0 text-xs" style={{ color: paper.faint }}>이 달의 한 문장 · {m.runs.length}편의 기록</p>}

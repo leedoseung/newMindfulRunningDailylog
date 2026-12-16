@@ -2,12 +2,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   pickAutoQuote,
-  resolveMonthQuote,
   trimQuote,
   groupRunsByMonth,
   buildMonthSections,
   quoteCandidates,
-  openingLine,
   resolveMonthPhoto,
 } from '@/domain/yearbook/month-quote'
 import { YEARBOOK_MONTHS } from '@/domain/yearbook/open-date'
@@ -85,22 +83,6 @@ describe('trimQuote', () => {
   })
 })
 
-describe('resolveMonthQuote', () => {
-  it('uses manual when present', () => {
-    expect(resolveMonthQuote({ runLogId: null, quote: '직접' }, { runLogId: 'a', quote: '자동' }))
-      .toEqual({ source: 'manual', runLogId: null, quote: '직접' })
-  })
-
-  it('uses auto when no manual', () => {
-    expect(resolveMonthQuote(null, { runLogId: 'a', quote: '자동' }))
-      .toEqual({ source: 'auto', runLogId: 'a', quote: '자동' })
-  })
-
-  it('returns none when neither', () => {
-    expect(resolveMonthQuote(null, null)).toEqual({ source: 'none' })
-  })
-})
-
 describe('groupRunsByMonth', () => {
   it('buckets runs into months 2..12 and ignores January', () => {
     const g = groupRunsByMonth([
@@ -116,19 +98,14 @@ describe('groupRunsByMonth', () => {
 })
 
 describe('buildMonthSections', () => {
-  it('builds one section per month 2..12 with manual overriding auto', () => {
-    const sections = buildMonthSections(
-      [
-        mk({ id: 'a', date: '2026-03-02', thoughtAfter: '삼월 자동' }),
-        mk({ id: 'b', date: '2026-04-05', thoughtAfter: '사월 자동' }),
-      ],
-      [{ month: 4, runLogId: null, quote: '사월 직접' }],
-    )
+  it('builds one section per month 2..12 with an auto quote', () => {
+    const sections = buildMonthSections([
+      mk({ id: 'a', date: '2026-03-02', thoughtAfter: '삼월 자동' }),
+      mk({ id: 'b', date: '2026-04-05', thoughtAfter: '사월 자동' }),
+    ])
     expect(sections.map(s => s.month)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    expect(sections[0]).toEqual({ month: 2, runs: [], autoQuote: null, quote: { source: 'none' } })
-    expect(sections[1]?.quote).toEqual({ source: 'auto', runLogId: 'a', quote: '삼월 자동' })
-    expect(sections[2]?.quote).toEqual({ source: 'manual', runLogId: null, quote: '사월 직접' })
-    expect(sections[2]?.autoQuote).toEqual({ runLogId: 'b', quote: '사월 자동' })
+    expect(sections[0]).toEqual({ month: 2, runs: [], quote: null })
+    expect(sections[1]?.quote).toEqual({ runLogId: 'a', quote: '삼월 자동' })
     expect(sections[2]?.runs.map(r => r.id)).toEqual(['b'])
   })
 })
@@ -143,14 +120,6 @@ describe('quoteCandidates', () => {
   })
 })
 
-describe('openingLine', () => {
-  it('prefers thoughtBefore, then other thoughts, then title', () => {
-    expect(openingLine(mk({ thoughtBefore: '설렘', thoughtAfter: '후' }))).toBe('설렘')
-    expect(openingLine(mk({ thoughtAfter: '후' }))).toBe('후')
-    expect(openingLine(mk({ title: ' 첫 런 ' }))).toBe('첫 런')
-  })
-})
-
 describe('resolveMonthPhoto', () => {
   const runs = [
     mk({ id: 'a', photoUrl: 'https://p/a.jpg', likeCount: 1 }),
@@ -158,23 +127,16 @@ describe('resolveMonthPhoto', () => {
     mk({ id: 'c', photoUrl: 'https://p/c.jpg', likeCount: 5 }),
   ]
 
-  it('uses the manually chosen run photo', () => {
-    expect(resolveMonthPhoto(runs, 'a', 'c')).toEqual({ source: 'manual', runLogId: 'a', url: 'https://p/a.jpg' })
+  it('prefers the photo of the run the quote came from', () => {
+    expect(resolveMonthPhoto(runs, 'a')?.id).toBe('a')
   })
 
-  it('falls back to auto when the chosen run has no photo anymore', () => {
-    expect(resolveMonthPhoto(runs, 'b', null)).toEqual({ source: 'auto', runLogId: 'c', url: 'https://p/c.jpg' })
+  it('otherwise picks the most-liked run with a photo', () => {
+    expect(resolveMonthPhoto(runs, 'b')?.photoUrl).toBe('https://p/c.jpg')
+    expect(resolveMonthPhoto(runs, null)?.id).toBe('c')
   })
 
-  it('auto prefers the photo of the run the quote came from', () => {
-    expect(resolveMonthPhoto(runs, null, 'a')).toEqual({ source: 'auto', runLogId: 'a', url: 'https://p/a.jpg' })
-  })
-
-  it('auto otherwise picks the most-liked run with a photo', () => {
-    expect(resolveMonthPhoto(runs, null, 'b')).toEqual({ source: 'auto', runLogId: 'c', url: 'https://p/c.jpg' })
-  })
-
-  it('returns none when no run has a photo', () => {
-    expect(resolveMonthPhoto([mk({ photoUrl: '' })], null, null)).toEqual({ source: 'none' })
+  it('returns null when no run has a photo', () => {
+    expect(resolveMonthPhoto([mk({ photoUrl: '' })], null)).toBeNull()
   })
 })

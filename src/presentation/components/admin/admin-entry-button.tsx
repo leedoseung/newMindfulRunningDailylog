@@ -25,7 +25,7 @@ export async function AdminEntryButton() {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       <Link href="/admin/mission-fix" style={style}>관리자 — 기록 정정</Link>
-      <Link href="/admin/yearbook" style={style}>관리자 — 연말 일지 편지</Link>
+      <Link href="/admin/yearbook" style={style}>관리자 — 받은 한마디</Link>
     </div>
   )
 }

@@ -7,13 +7,13 @@ let pathname = '/'
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }))
 
 describe('BottomNav hidden paths', () => {
-  it.each(['/yearbook/2026', '/admin/yearbook/m1'])('is hidden on %s (full-screen book / fixed save bar)', p => {
-    pathname = p
+  it('is hidden on the full-screen yearbook (fixed reflection save bar)', () => {
+    pathname = '/yearbook/2026'
     const { container } = render(<BottomNav />)
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('still shows on the admin member list', () => {
+  it('still shows on the admin notes page', () => {
     pathname = '/admin/yearbook'
     const { container } = render(<BottomNav />)
     expect(container).not.toBeEmptyDOMElement()

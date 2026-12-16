@@ -27,12 +27,18 @@ function client(result: Result) {
 describe('YearbookRepository.listProgress', () => {
   it('calls yearbook_progress RPC and maps rows', async () => {
     const c = client({
-      data: [{ member_id: 'm1', name: '두승', run_count: 120, has_letter: true, manual_quote_count: 3 }],
+      data: [
+        { member_id: 'm1', name: '두승', run_count: 120, note_to_admin: '고마워요', reflected_at: 't' },
+        { member_id: 'm2', name: '가람', run_count: 3, note_to_admin: null, reflected_at: null },
+      ],
       error: null,
     })
     const out = await new YearbookRepository(c.supabase).listProgress(2026)
     expect(c.rpc).toHaveBeenCalledWith('yearbook_progress', { p_year: 2026 })
-    expect(out).toEqual([{ memberId: 'm1', name: '두승', runCount: 120, hasLetter: true, manualQuoteCount: 3 }])
+    expect(out).toEqual([
+      { memberId: 'm1', name: '두승', runCount: 120, noteToAdmin: '고마워요', reflectedAt: 't' },
+      { memberId: 'm2', name: '가람', runCount: 3, noteToAdmin: null, reflectedAt: null },
+    ])
   })
 
   it('throws on malformed rows', async () => {
@@ -46,123 +52,40 @@ describe('YearbookRepository.listProgress', () => {
   })
 })
 
-describe('YearbookRepository.getLetter', () => {
-  it('returns null when no row', async () => {
+describe('YearbookRepository reflections', () => {
+  it('getReflection returns null when no row', async () => {
     const c = client({ data: null, error: null })
-    expect(await new YearbookRepository(c.supabase).getLetter('m1', 2026)).toBeNull()
-    expect(c.from).toHaveBeenCalledWith('yearbook_letters')
+    expect(await new YearbookRepository(c.supabase).getReflection('m1', 2026)).toBeNull()
+    expect(c.from).toHaveBeenCalledWith('yearbook_reflections')
     expect(c.calls).toContainEqual(['eq', ['member_id', 'm1']])
     expect(c.calls).toContainEqual(['eq', ['year', 2026]])
   })
 
-  it('maps row', async () => {
-    const c = client({ data: { body: '고마워요', updated_at: '2026-12-16T00:00:00Z' }, error: null })
-    expect(await new YearbookRepository(c.supabase).getLetter('m1', 2026))
-      .toEqual({ body: '고마워요', updatedAt: '2026-12-16T00:00:00Z' })
+  it('getReflection keeps only string answers', async () => {
+    const c = client({ data: { answers: { meaning: '숨', moment: 3 }, note_to_admin: null }, error: null })
+    expect(await new YearbookRepository(c.supabase).getReflection('m1', 2026))
+      .toEqual({ answers: { meaning: '숨' }, noteToAdmin: null })
   })
-})
 
-describe('YearbookRepository.upsertLetter', () => {
-  it('upserts on (member_id, year) and returns saved row', async () => {
-    const c = client({ data: { body: '편지', updated_at: 't' }, error: null })
-    const out = await new YearbookRepository(c.supabase).upsertLetter({ memberId: 'm1', year: 2026, body: '편지' })
+  it('getReflection throws on malformed row and on error', async () => {
+    await expect(new YearbookRepository(client({ data: { answers: [] }, error: null }).supabase).getReflection('m1', 2026))
+      .rejects.toThrow(/malformed/)
+    await expect(new YearbookRepository(client({ data: null, error: { message: 'x' } }).supabase).getReflection('m1', 2026))
+      .rejects.toThrow('getReflection failed: x')
+  })
+
+  it('upsertReflection upserts on (member_id, year)', async () => {
+    const c = client({ data: null, error: null })
+    await new YearbookRepository(c.supabase).upsertReflection('m1', 2026, { answers: { meaning: '숨' }, noteToAdmin: '감사' })
     const up = c.calls.find(([m]) => m === 'upsert')
-    expect(up?.[1][0]).toMatchObject({ member_id: 'm1', year: 2026, body: '편지' })
+    expect(up?.[1][0]).toMatchObject({ member_id: 'm1', year: 2026, answers: { meaning: '숨' }, note_to_admin: '감사' })
     expect(up?.[1][1]).toEqual({ onConflict: 'member_id,year' })
-    expect(out).toEqual({ body: '편지', updatedAt: 't' })
-  })
-})
-
-describe('YearbookRepository.listQuotes', () => {
-  it('maps rows ordered by month', async () => {
-    const c = client({
-      data: [{ month: 3, run_log_id: 'r1', quote: '봄' }, { month: 4, run_log_id: null, quote: '직접' }],
-      error: null,
-    })
-    const out = await new YearbookRepository(c.supabase).listQuotes('m1', 2026)
-    expect(c.from).toHaveBeenCalledWith('yearbook_month_quotes')
-    expect(out).toEqual([
-      { month: 3, runLogId: 'r1', quote: '봄' },
-      { month: 4, runLogId: null, quote: '직접' },
-    ])
-  })
-})
-
-describe('YearbookRepository.upsertQuote / deleteQuote', () => {
-  it('upserts on (member_id, year, month)', async () => {
-    const c = client({ data: null, error: null })
-    await new YearbookRepository(c.supabase).upsertQuote({
-      memberId: 'm1', year: 2026, month: 5, runLogId: 'r9', quote: '오월',
-    })
-    const up = c.calls.find(([m]) => m === 'upsert')
-    expect(up?.[1][0]).toMatchObject({ member_id: 'm1', year: 2026, month: 5, run_log_id: 'r9', quote: '오월' })
-    expect(up?.[1][1]).toEqual({ onConflict: 'member_id,year,month' })
   })
 
-  it('deletes by key', async () => {
-    const c = client({ data: null, error: null })
-    await new YearbookRepository(c.supabase).deleteQuote({ memberId: 'm1', year: 2026, month: 5 })
-    expect(c.calls).toContainEqual(['delete', []])
-    expect(c.calls).toContainEqual(['eq', ['month', 5]])
-  })
-
-  it('throws on error', async () => {
-    const c = client({ data: null, error: { message: 'nope' } })
-    await expect(new YearbookRepository(c.supabase).deleteQuote({ memberId: 'm1', year: 2026, month: 5 }))
-      .rejects.toThrow('deleteQuote failed: nope')
-  })
-})
-
-describe('YearbookRepository.listRunDigests', () => {
-  it('selects only the fields the admin screen needs, for the whole year', async () => {
-    const c = client({
-      data: [{
-        id: 'r1', date: '2026-02-03', title: '첫 런', thought_before: '전', thought_during: '',
-        thought_after: '후', photo_url: null, likes: [{ count: 4 }],
-      }],
-      error: null,
-    })
-    const out = await new YearbookRepository(c.supabase).listRunDigests('m1', 2026)
-    expect(c.from).toHaveBeenCalledWith('run_logs')
-    const sel = c.calls.find(([m]) => m === 'select')
-    expect(String(sel?.[1][0])).not.toMatch(/comments|members/)
-    expect(c.calls).toContainEqual(['eq', ['member_id', 'm1']])
-    expect(c.calls).toContainEqual(['gte', ['date', '2026-01-01']])
-    expect(c.calls).toContainEqual(['lte', ['date', '2026-12-31']])
-    expect(out).toEqual([{
-      id: 'r1', date: '2026-02-03', title: '첫 런', thoughtBefore: '전', thoughtDuring: '',
-      thoughtAfter: '후', photoUrl: '', likeCount: 4,
-    }])
-  })
-
-  it('throws on error', async () => {
+  it('upsertReflection throws on error', async () => {
     const c = client({ data: null, error: { message: 'x' } })
-    await expect(new YearbookRepository(c.supabase).listRunDigests('m1', 2026)).rejects.toThrow('listRunDigests failed: x')
-  })
-})
-
-describe('YearbookRepository month photos', () => {
-  it('listPhotos maps rows', async () => {
-    const c = client({ data: [{ month: 3, run_log_id: 'r1' }], error: null })
-    const out = await new YearbookRepository(c.supabase).listPhotos('m1', 2026)
-    expect(c.from).toHaveBeenCalledWith('yearbook_month_photos')
-    expect(c.calls).toContainEqual(['eq', ['member_id', 'm1']])
-    expect(out).toEqual([{ month: 3, runLogId: 'r1' }])
-  })
-
-  it('upsertPhoto upserts on (member_id, year, month)', async () => {
-    const c = client({ data: null, error: null })
-    await new YearbookRepository(c.supabase).upsertPhoto({ memberId: 'm1', year: 2026, month: 3, runLogId: 'r1' })
-    const up = c.calls.find(([m]) => m === 'upsert')
-    expect(up?.[1][0]).toMatchObject({ member_id: 'm1', year: 2026, month: 3, run_log_id: 'r1' })
-    expect(up?.[1][1]).toEqual({ onConflict: 'member_id,year,month' })
-  })
-
-  it('deletePhoto deletes by key and throws on error', async () => {
-    const c = client({ data: null, error: { message: 'no' } })
-    await expect(new YearbookRepository(c.supabase).deletePhoto({ memberId: 'm1', year: 2026, month: 3 }))
-      .rejects.toThrow('deletePhoto failed: no')
-    expect(c.from).toHaveBeenCalledWith('yearbook_month_photos')
+    await expect(new YearbookRepository(c.supabase).upsertReflection('m1', 2026, { answers: {}, noteToAdmin: 'a' }))
+      .rejects.toThrow('upsertReflection failed: x')
   })
 })
 

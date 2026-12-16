@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     if (!m) return
     const payload = JSON.stringify({
       title: `${YEAR} 러닝 일지가 도착했어요`,
-      body: `${m.name}님이 쓴 ${m.run_count}편의 기록이 한 권의 일지가 되었어요`,
+      body: `${m.name}님이 쓴 ${m.run_count}편의 기록이 한 권의 일지가 되었어요. 마지막 장에 1년을 돌아보는 한마디를 남겨주세요`,
       url: `/yearbook/${YEAR}`,
     })
     try {

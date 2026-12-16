@@ -1,4 +1,4 @@
-// src/presentation/components/yearbook/format.ts — 일지 날짜 표기 (관리자 편집 화면과 멤버 일지가 공유)
+// src/presentation/components/yearbook/format.ts — 일지 날짜 표기 (멤버 일지·관리자 화면 공유)
 const DOW = ['일', '월', '화', '수', '목', '금', '토']
 
 /** '2026-03-02' → '3월 2일 월요일' */

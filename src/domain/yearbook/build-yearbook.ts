@@ -1,10 +1,7 @@
 // src/domain/yearbook/build-yearbook.ts
 // 멤버에게 보여줄 연말 일지 전체를 조립 (순수 함수).
 import { buildMonthSections, quoteCandidates, resolveMonthPhoto } from './month-quote'
-import type {
-  ManualPhoto, ManualQuote, ResolvedPhoto, ResolvedQuote,
-  YearbookComment, YearbookLetter, YearbookLike, YearbookRun, YearbookRunRow,
-} from './types'
+import type { QuotePick, YearbookComment, YearbookLike, YearbookRun, YearbookRunRow } from './types'
 
 const COMMENTS_PER_RUN = 3
 const MAX_SUPPORTERS = 8
@@ -13,19 +10,17 @@ export type YearbookInput = {
   memberId: string
   memberName: string
   runs: YearbookRunRow[]
-  quotes: ManualQuote[]
-  photos: ManualPhoto[]
   comments: YearbookComment[]
   likes: YearbookLike[]
-  letter: YearbookLetter | null
 }
 
 export type YearbookEntry = YearbookRun & { comments: YearbookComment[]; moreComments: number }
 
 export type YearbookMonth = {
   month: number
-  photo: ResolvedPhoto
-  quote: ResolvedQuote
+  /** 표지 사진을 가져온 일지 */
+  photo: YearbookEntry | null
+  quote: QuotePick | null
   runs: YearbookEntry[]
 }
 
@@ -36,7 +31,6 @@ export type Yearbook = {
   bookends: { first: { date: string; text: string }; last: { date: string; text: string } } | null
   months: YearbookMonth[]
   supporters: Array<{ name: string; count: number }>
-  letter: string | null
 }
 
 /** 첫 기록은 "달리기 전" 마음, 마지막 기록은 "달린 후" 마음을 우선. */
@@ -82,17 +76,18 @@ export function buildYearbook(input: YearbookInput): Yearbook {
     list.push(c)
     commentsByRun.set(c.runLogId, list)
   }
-  const photoByMonth = new Map(input.photos.map(p => [p.month, p.runLogId]))
-
-  const months = buildMonthSections(runs, input.quotes).map(s => ({
-    month: s.month,
-    quote: s.quote,
-    photo: resolveMonthPhoto(s.runs, photoByMonth.get(s.month) ?? null, s.quote.source === 'none' ? null : s.quote.runLogId),
-    runs: s.runs.map(r => {
+  const months: YearbookMonth[] = buildMonthSections(runs).map(s => {
+    const entries: YearbookEntry[] = s.runs.map(r => {
       const all = (commentsByRun.get(r.id) ?? []).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       return { ...r, comments: all.slice(0, COMMENTS_PER_RUN), moreComments: Math.max(0, all.length - COMMENTS_PER_RUN) }
-    }),
-  }))
+    })
+    return {
+      month: s.month,
+      quote: s.quote,
+      photo: resolveMonthPhoto(entries, s.quote?.runLogId ?? null),
+      runs: entries,
+    }
+  })
 
   const first = runs[0]
   const last = runs.at(-1)
@@ -102,7 +97,6 @@ export function buildYearbook(input: YearbookInput): Yearbook {
     ? { first: { date: first.date, text: firstText }, last: { date: last.date, text: lastText } }
     : null
 
-
   return {
     name: input.memberName,
     totalRuns: runs.length,
@@ -110,6 +104,5 @@ export function buildYearbook(input: YearbookInput): Yearbook {
     bookends,
     months,
     supporters: rankSupporters(input.memberId, input.comments, input.likes),
-    letter: input.letter && input.letter.body.trim() ? input.letter.body : null,
   }
 }

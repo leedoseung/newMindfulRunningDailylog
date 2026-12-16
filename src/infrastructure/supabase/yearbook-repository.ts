@@ -2,76 +2,40 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { IYearbookPageRepository } from '@/domain/repositories/yearbook-repository'
 import { isRecord } from '@/lib/utils'
-import type {
-  ManualPhoto, ManualQuote, QuoteSource, YearbookComment, YearbookLetter, YearbookLike, YearbookProgress, YearbookRunRow,
-} from '@/domain/yearbook/types'
+import type { YearbookComment, YearbookLike, YearbookRunRow } from '@/domain/yearbook/types'
+import type { Reflection, ReflectionAnswers, YearbookProgress } from '@/domain/yearbook/reflection'
 
 function isStr(v: unknown): v is string {
   return typeof v === 'string'
 }
 
+function isStrOrNull(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
 function toProgress(v: unknown): YearbookProgress {
   if (
-    isRecord(v) &&
-    typeof v.member_id === 'string' &&
-    typeof v.name === 'string' &&
-    typeof v.run_count === 'number' &&
-    typeof v.has_letter === 'boolean' &&
-    typeof v.manual_quote_count === 'number'
+    isRecord(v) && isStr(v.member_id) && isStr(v.name) && typeof v.run_count === 'number'
+    && isStrOrNull(v.note_to_admin) && isStrOrNull(v.reflected_at)
   ) {
     return {
       memberId: v.member_id,
       name: v.name,
       runCount: v.run_count,
-      hasLetter: v.has_letter,
-      manualQuoteCount: v.manual_quote_count,
+      noteToAdmin: v.note_to_admin,
+      reflectedAt: v.reflected_at,
     }
   }
   throw new Error('yearbook_progress: malformed row')
 }
 
-function toLetter(v: unknown): YearbookLetter {
-  if (isRecord(v) && typeof v.body === 'string' && typeof v.updated_at === 'string') {
-    return { body: v.body, updatedAt: v.updated_at }
+function toReflection(v: unknown): Reflection {
+  if (isRecord(v) && isRecord(v.answers) && isStrOrNull(v.note_to_admin)) {
+    const answers: ReflectionAnswers = {}
+    for (const [k, a] of Object.entries(v.answers)) if (isStr(a)) answers[k] = a
+    return { answers, noteToAdmin: v.note_to_admin }
   }
-  throw new Error('yearbook_letters: malformed row')
-}
-
-function toQuote(v: unknown): ManualQuote {
-  if (
-    isRecord(v) &&
-    typeof v.month === 'number' &&
-    (typeof v.run_log_id === 'string' || v.run_log_id === null) &&
-    typeof v.quote === 'string'
-  ) {
-    return { month: v.month, runLogId: v.run_log_id, quote: v.quote }
-  }
-  throw new Error('yearbook_month_quotes: malformed row')
-}
-
-function toRunDigest(v: unknown): QuoteSource {
-  if (
-    isRecord(v) && isStr(v.id) && isStr(v.date) && isStr(v.title)
-    && isStr(v.thought_before) && isStr(v.thought_during) && isStr(v.thought_after)
-  ) {
-    return {
-      id: v.id,
-      date: v.date,
-      title: v.title,
-      thoughtBefore: v.thought_before,
-      thoughtDuring: v.thought_during,
-      thoughtAfter: v.thought_after,
-      photoUrl: isStr(v.photo_url) ? v.photo_url : '',
-      likeCount: embeddedCount(v.likes),
-    }
-  }
-  throw new Error('run_logs: malformed row')
-}
-
-/** PostgREST `likes(count)` 형태 [{ count: n }] → n */
-function embeddedCount(v: unknown): number {
-  const first = Array.isArray(v) ? v[0] : undefined
-  return isRecord(first) && typeof first.count === 'number' ? first.count : 0
+  throw new Error('yearbook_reflections: malformed row')
 }
 
 function toRunFull(v: unknown): YearbookRunRow {
@@ -121,13 +85,6 @@ function toLike(v: unknown): YearbookLike {
   throw new Error('likes: malformed row')
 }
 
-function toPhoto(v: unknown): ManualPhoto {
-  if (isRecord(v) && typeof v.month === 'number' && isStr(v.run_log_id)) {
-    return { month: v.month, runLogId: v.run_log_id }
-  }
-  throw new Error('yearbook_month_photos: malformed row')
-}
-
 function rows(data: unknown): unknown[] {
   return Array.isArray(data) ? data : []
 }
@@ -142,28 +99,31 @@ export class YearbookRepository implements IYearbookPageRepository {
     return rows(data).map(toProgress)
   }
 
-  async getLetter(memberId: string, year: number): Promise<YearbookLetter | null> {
+  async getReflection(memberId: string, year: number): Promise<Reflection | null> {
     const { data, error } = await this.supabase
-      .from('yearbook_letters')
-      .select('body, updated_at')
+      .from('yearbook_reflections')
+      .select('answers, note_to_admin')
       .eq('member_id', memberId)
       .eq('year', year)
       .maybeSingle()
-    if (error) throw new Error(`getLetter failed: ${error.message}`)
-    return data === null ? null : toLetter(data)
+    if (error) throw new Error(`getReflection failed: ${error.message}`)
+    return data === null ? null : toReflection(data)
   }
 
-  async upsertLetter(input: { memberId: string; year: number; body: string }): Promise<YearbookLetter> {
-    const { data, error } = await this.supabase
-      .from('yearbook_letters')
+  async upsertReflection(memberId: string, year: number, r: Reflection): Promise<void> {
+    const { error } = await this.supabase
+      .from('yearbook_reflections')
       .upsert(
-        { member_id: input.memberId, year: input.year, body: input.body, updated_at: new Date().toISOString() },
+        {
+          member_id: memberId,
+          year,
+          answers: r.answers,
+          note_to_admin: r.noteToAdmin,
+          updated_at: new Date().toISOString(),
+        },
         { onConflict: 'member_id,year' },
       )
-      .select('body, updated_at')
-      .single()
-    if (error) throw new Error(`upsertLetter failed: ${error.message}`)
-    return toLetter(data)
+    if (error) throw new Error(`upsertReflection failed: ${error.message}`)
   }
 
   /** 멤버의 그 해 일지 — 날짜·작성 순. */
@@ -188,90 +148,6 @@ export class YearbookRepository implements IYearbookPageRepository {
       .eq('run_logs.member_id', memberId)
       .gte('run_logs.date', from)
       .lte('run_logs.date', to)
-  }
-
-  /** 관리자 화면 전용 가벼운 조회 — 회원 join·댓글 수 없이 필요한 필드만. */
-  async listRunDigests(memberId: string, year: number): Promise<QuoteSource[]> {
-    const { data, error } = await this.memberRuns(
-      'id, date, title, thought_before, thought_during, thought_after, photo_url, likes(count)', memberId, year)
-    if (error) throw new Error(`listRunDigests failed: ${error.message}`)
-    return rows(data).map(toRunDigest)
-  }
-
-  async listQuotes(memberId: string, year: number): Promise<ManualQuote[]> {
-    const { data, error } = await this.supabase
-      .from('yearbook_month_quotes')
-      .select('month, run_log_id, quote')
-      .eq('member_id', memberId)
-      .eq('year', year)
-      .order('month', { ascending: true })
-    if (error) throw new Error(`listQuotes failed: ${error.message}`)
-    return rows(data).map(toQuote)
-  }
-
-  async upsertQuote(input: {
-    memberId: string; year: number; month: number; runLogId: string | null; quote: string
-  }): Promise<void> {
-    const { error } = await this.supabase
-      .from('yearbook_month_quotes')
-      .upsert(
-        {
-          member_id: input.memberId,
-          year: input.year,
-          month: input.month,
-          run_log_id: input.runLogId,
-          quote: input.quote,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'member_id,year,month' },
-      )
-    if (error) throw new Error(`upsertQuote failed: ${error.message}`)
-  }
-
-  async deleteQuote(input: { memberId: string; year: number; month: number }): Promise<void> {
-    const { error } = await this.supabase
-      .from('yearbook_month_quotes')
-      .delete()
-      .eq('member_id', input.memberId)
-      .eq('year', input.year)
-      .eq('month', input.month)
-    if (error) throw new Error(`deleteQuote failed: ${error.message}`)
-  }
-
-  async listPhotos(memberId: string, year: number): Promise<ManualPhoto[]> {
-    const { data, error } = await this.supabase
-      .from('yearbook_month_photos')
-      .select('month, run_log_id')
-      .eq('member_id', memberId)
-      .eq('year', year)
-    if (error) throw new Error(`listPhotos failed: ${error.message}`)
-    return rows(data).map(toPhoto)
-  }
-
-  async upsertPhoto(input: { memberId: string; year: number; month: number; runLogId: string }): Promise<void> {
-    const { error } = await this.supabase
-      .from('yearbook_month_photos')
-      .upsert(
-        {
-          member_id: input.memberId,
-          year: input.year,
-          month: input.month,
-          run_log_id: input.runLogId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'member_id,year,month' },
-      )
-    if (error) throw new Error(`upsertPhoto failed: ${error.message}`)
-  }
-
-  async deletePhoto(input: { memberId: string; year: number; month: number }): Promise<void> {
-    const { error } = await this.supabase
-      .from('yearbook_month_photos')
-      .delete()
-      .eq('member_id', input.memberId)
-      .eq('year', input.year)
-      .eq('month', input.month)
-    if (error) throw new Error(`deletePhoto failed: ${error.message}`)
   }
 
   // ── 멤버 일지 페이지 (서버에서 본인 확인 후에만 호출) ──

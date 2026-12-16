@@ -18,7 +18,7 @@ describe('<AdminEntryButton>', () => {
     const el = await AdminEntryButton()
     render(el as React.ReactElement)
     expect(screen.getByRole('link', { name: /기록 정정/ })).toHaveAttribute('href', '/admin/mission-fix')
-    expect(screen.getByRole('link', { name: /연말 일지 편지/ })).toHaveAttribute('href', '/admin/yearbook')
+    expect(screen.getByRole('link', { name: /받은 한마디/ })).toHaveAttribute('href', '/admin/yearbook')
   })
 
   it('renders null when AdminGuardError thrown', async () => {

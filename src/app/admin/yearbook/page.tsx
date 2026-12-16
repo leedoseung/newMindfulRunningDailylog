@@ -1,7 +1,12 @@
-// src/app/admin/yearbook/page.tsx — 관리자 권한은 /admin/layout.tsx 에서 검사
-import { YearbookMemberList } from '@/presentation/components/admin/yearbook-member-list'
+// src/app/admin/yearbook/page.tsx — 관리자 "받은 한마디". 권한은 admin layout 이 확인.
+import { createAdminClient } from '@/infrastructure/supabase/admin-client'
+import { YearbookRepository } from '@/infrastructure/supabase/yearbook-repository'
+import { YearbookNotes } from '@/presentation/components/admin/yearbook-notes'
 import { YEARBOOK_YEAR } from '@/domain/yearbook/open-date'
 
-export default function Page() {
-  return <YearbookMemberList year={YEARBOOK_YEAR} />
+export const dynamic = 'force-dynamic'
+
+export default async function AdminYearbookPage() {
+  const members = await new YearbookRepository(createAdminClient()).listProgress(YEARBOOK_YEAR)
+  return <YearbookNotes year={YEARBOOK_YEAR} members={members} />
 }

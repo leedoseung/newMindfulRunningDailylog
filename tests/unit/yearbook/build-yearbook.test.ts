@@ -14,8 +14,7 @@ const like = (runLogId: string, memberId: string) => ({ runLogId, memberId, memb
 
 function input(over: Partial<YearbookInput>): YearbookInput {
   return {
-    memberId: 'me', memberName: '가람', runs: [], quotes: [], photos: [],
-    comments: [], likes: [], letter: null, ...over,
+    memberId: 'me', memberName: '가람', runs: [], comments: [], likes: [], ...over,
   }
 }
 
@@ -26,7 +25,7 @@ describe('buildYearbook', () => {
     expect(y.opening).toBeNull()
     expect(y.bookends).toBeNull()
     expect(y.months).toHaveLength(11)
-    expect(y.months.every(m => m.runs.length === 0 && m.quote.source === 'none')).toBe(true)
+    expect(y.months.every(m => m.runs.length === 0 && m.quote === null && m.photo === null)).toBe(true)
   })
 
   it('uses the first run as the opening and pairs first-before with last-after', () => {
@@ -57,19 +56,17 @@ describe('buildYearbook', () => {
     expect(r?.moreComments).toBe(2)
   })
 
-  it('resolves month photo and quote (manual first)', () => {
+  it('picks the month quote and photo automatically', () => {
     const y = buildYearbook(input({
       runs: [
         run({ id: 'a', photoUrl: 'https://p/a', thoughtAfter: '자동' }),
         run({ id: 'b', photoUrl: 'https://p/b', thoughtAfter: '다른' }),
       ],
       likes: [like('a', 'f1'), like('a', 'f2')],
-      quotes: [{ month: 3, runLogId: null, quote: '직접' }],
-      photos: [{ month: 3, runLogId: 'b' }],
     }))
     const m = y.months.find(x => x.month === 3)
-    expect(m?.quote).toEqual({ source: 'manual', runLogId: null, quote: '직접' })
-    expect(m?.photo).toEqual({ source: 'manual', runLogId: 'b', url: 'https://p/b' })
+    expect(m?.quote).toEqual({ runLogId: 'a', quote: '자동' })
+    expect(m?.photo).toMatchObject({ id: 'a', photoUrl: 'https://p/a' })
   })
 
   it('ranks supporters by comments + likes, excluding the member themself', () => {
@@ -88,11 +85,6 @@ describe('buildYearbook', () => {
     expect(y.supporters).toEqual([{ name: '하나', count: 2 }, { name: '둘', count: 1 }])
   })
 
-  it('passes the letter through only when it has text', () => {
-    expect(buildYearbook(input({ letter: { body: '  ', updatedAt: 't' } })).letter).toBeNull()
-    expect(buildYearbook(input({ letter: { body: '고마워요', updatedAt: 't' } })).letter).toBe('고마워요')
-  })
-
   it('counts likes and comments per run from the fetched lists (self comments included)', () => {
     const y = buildYearbook(input({
       runs: [run({ id: 'a', thoughtAfter: '좋아요 많은 날' }), run({ id: 'b', thoughtAfter: '조용한 날, 더 긴 문장' })],
@@ -106,6 +98,6 @@ describe('buildYearbook', () => {
     expect(a?.likeCount).toBe(2)
     expect(a?.commentCount).toBe(2)
     expect(a?.comments).toHaveLength(1)
-    expect(y.months.find(m => m.month === 3)?.quote).toMatchObject({ source: 'auto', runLogId: 'a' })
+    expect(y.months.find(m => m.month === 3)?.quote).toMatchObject({ runLogId: 'a' })
   })
 })

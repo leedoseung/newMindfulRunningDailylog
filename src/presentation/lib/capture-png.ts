@@ -27,16 +27,36 @@ export function injectColorFallback(doc: Document): void {
   doc.head.appendChild(s)
 }
 
+const CAPTURE_TIMEOUT_MS = 20_000
+const PHOTO_TIMEOUT_MS = 8_000
+const HEAVY_TAGS: ReadonlySet<string> = new Set(['IMG', 'VIDEO', 'IFRAME', 'PICTURE', 'SOURCE'])
+
+/**
+ * html2canvas 는 문서 전체를 iframe 에 복제하고 그 안의 모든 이미지가 다 불러와질 때까지 기다림.
+ * 일지처럼 사진이 수백 장인 페이지에서는 iPhone 에서 사실상 멈춤 → 캡처 대상 밖의 무거운 요소는 복제하지 않음.
+ */
+export function skipOutside(target: HTMLElement): (node: Element) => boolean {
+  return node => HEAVY_TAGS.has(node.tagName) && !target.contains(node)
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('capture timeout')), ms)
+    p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+  })
+}
+
 export async function capturePng(el: HTMLElement, scale: number): Promise<Blob> {
   const html2canvas = (await import('html2canvas')).default
-  const canvas = await html2canvas(el, {
+  const canvas = await withTimeout(html2canvas(el, {
     scale,
     useCORS: true,
     allowTaint: false,
     logging: false,
     backgroundColor: null,
     onclone: injectColorFallback,
-  })
+    ignoreElements: skipOutside(el),
+  }), CAPTURE_TIMEOUT_MS)
   return new Promise((resolve, reject) => {
     canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png')
   })
@@ -44,7 +64,7 @@ export async function capturePng(el: HTMLElement, scale: number): Promise<Blob> 
 
 /** 사진을 CORS 로 받아 w×h 로 cover 크롭한 data URL (html2canvas 는 object-fit 을 무시). */
 export async function coverCropDataUrl(url: string, w: number, h: number): Promise<string> {
-  const res = await fetch(url, { mode: 'cors', cache: 'no-store' })
+  const res = await withTimeout(fetch(url, { mode: 'cors', cache: 'no-store' }), PHOTO_TIMEOUT_MS)
   if (!res.ok) throw new Error(`photo ${res.status}`)
   const bitmap = await createImageBitmap(await res.blob())
   const src = bitmap.width / bitmap.height

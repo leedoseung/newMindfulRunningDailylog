@@ -3,6 +3,8 @@
 // 일지의 마지막 장 — 1년을 넘겨본 뒤 멤버가 직접 남기는 회고 + 운영자(개발자)에게 한마디.
 // 쓴 회고는 일지의 마지막 장으로 남고 PDF 에도 인쇄됨. 작성 폼은 인쇄하지 않음.
 import { useEffect, useState } from 'react'
+import type { ShareBase } from '@/domain/yearbook/share-summary'
+import { YearbookShare } from './yearbook-share'
 import {
   ANSWER_MAX_LEN, NOTE_MAX_LEN, REFLECTION_QUESTIONS, validateReflection,
   type Reflection, type ReflectionValidation,
@@ -10,7 +12,8 @@ import {
 import { isRecord } from '@/lib/utils'
 import { letterSheetStyle, paper, pen, ruledLines, serif } from './paper-theme'
 
-type Props = { name: string; year: number; initial: Reflection | null; canWrite: boolean }
+/** share: 본인 일지일 때만 (관리자 미리보기는 null) — 저장한 회고가 바로 카드에 반영되도록 여기서 렌더 */
+type Props = { name: string; year: number; initial: Reflection | null; canWrite: boolean; share?: ShareBase | null }
 
 type Draft = { answers: Record<string, string>; note: string }
 
@@ -49,12 +52,19 @@ async function save(d: Draft): Promise<{ ok: true; value: Reflection } | { ok: f
   }
 }
 
-export function ReflectionSection({ name, year, initial, canWrite }: Props) {
+export function ReflectionSection({ name, year, initial, canWrite, share = null }: Props) {
   const [saved, setSaved] = useState<Reflection | null>(initial)
   const [editing, setEditing] = useState(initial === null && canWrite)
+  // 회고를 쓰기 전에도 숫자만으로 공유 가능. 저장하면 바로 카드에 반영.
+  const shareSection = share ? <YearbookShare base={share} reflection={saved} /> : null
 
   if (saved && !editing) {
-    return <ReflectionPage year={year} reflection={saved} onEdit={canWrite ? () => setEditing(true) : null} />
+    return (
+      <>
+        <ReflectionPage year={year} reflection={saved} onEdit={canWrite ? () => setEditing(true) : null} />
+        {shareSection}
+      </>
+    )
   }
   if (!canWrite) {
     return (
@@ -65,12 +75,15 @@ export function ReflectionSection({ name, year, initial, canWrite }: Props) {
     )
   }
   return (
-    <ReflectionForm
-      name={name}
-      initial={saved}
-      onSaved={r => { setSaved(r); setEditing(false) }}
-      onCancel={saved ? () => setEditing(false) : null}
-    />
+    <>
+      <ReflectionForm
+        name={name}
+        initial={saved}
+        onSaved={r => { setSaved(r); setEditing(false) }}
+        onCancel={saved ? () => setEditing(false) : null}
+      />
+      {shareSection}
+    </>
   )
 }
 

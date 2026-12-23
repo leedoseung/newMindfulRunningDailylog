@@ -1,6 +1,6 @@
 // tests/unit/components/yearbook/yearbook-book.test.tsx
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { YearbookBook } from '@/presentation/components/yearbook/yearbook-book'
 import { YearbookSealed } from '@/presentation/components/yearbook/yearbook-sealed'
 import { PrintButton } from '@/presentation/components/yearbook/print-button'
@@ -61,8 +61,41 @@ describe('<YearbookBook>', () => {
     expect(note).toHaveTextContent('자주 달린 곳 오금천')
   })
 
+  it('keeps each month folded under its cover until tapped, then folds back', () => {
+    render(<YearbookBook {...base} />)
+    expect(screen.queryByRole('article', { name: '첫 런' })).not.toBeInTheDocument()
+    const feb = screen.getByRole('region', { name: '2월' })
+    const open = within(feb).getByRole('button', { name: /^2월 일지 펼치기 · 1편/ })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(open)
+    expect(screen.getByRole('article', { name: '첫 런' })).toBeInTheDocument()
+    const fold = within(feb).getByRole('button', { name: '2월 접기 ▲' })
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(fold)
+    expect(screen.queryByRole('article', { name: '첫 런' })).not.toBeInTheDocument()
+  })
+
+  it('opens a month when its table-of-contents link is followed', () => {
+    render(<YearbookBook {...base} />)
+    window.location.hash = '#m12'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(screen.getByRole('article', { name: '마지막 런' })).toBeInTheDocument()
+    window.location.hash = ''
+  })
+
+  it('has no fold button for a rest month', () => {
+    render(<YearbookBook {...base} />)
+    expect(within(screen.getByRole('region', { name: '5월' })).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('prints every month unfolded', () => {
+    const { container } = render(<YearbookBook {...base} />)
+    expect(container.querySelector('style')?.textContent).toMatch(/\.yb-entries\[hidden\]\s*\{\s*display:\s*block/)
+  })
+
   it('lays out before/during/after as label + text columns so wrapped lines stay aligned', () => {
     render(<YearbookBook {...base} />)
+    fireEvent.click(screen.getByRole('button', { name: /^2월 일지 펼치기/ }))
     const entry = screen.getByRole('article', { name: '첫 런' })
     expect(within(entry).getAllByRole('term').map(t => t.textContent)).toEqual(['전', '후'])
     expect(within(entry).getAllByRole('definition').map(d => d.textContent)).toEqual(['잘할 수 있을까', '숨이 찼다'])
@@ -111,14 +144,45 @@ describe('<YearbookSealed>', () => {
 })
 
 describe('<PrintButton>', () => {
-  it('loads lazy images eagerly, then prints', async () => {
+  function pendingImg(): HTMLImageElement {
+    const img = document.createElement('img')
+    img.setAttribute('loading', 'lazy')
+    Object.defineProperty(img, 'complete', { value: false, configurable: true })
+    document.body.appendChild(img)
+    return img
+  }
+
+  it('prints right inside the tap when every photo is already loaded (iOS needs the tap)', () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)
-    // jsdom 은 이미지를 실제로 불러오지 않음 → src 없는(이미 완료 상태) 이미지로 eager 전환만 검증
     document.body.innerHTML = '<img loading="lazy">'
     render(<PrintButton />)
     fireEvent.click(screen.getByRole('button', { name: /PDF로 저장/ }))
-    await waitFor(() => expect(print).toHaveBeenCalled())
-    expect(document.querySelector('img')?.getAttribute('loading')).toBe('eager')
+    expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads lazy photos first, then asks for a second tap that prints synchronously', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    document.body.innerHTML = ''
+    const img = pendingImg()
+    render(<PrintButton />)
+
+    fireEvent.click(screen.getByRole('button', { name: /PDF로 저장/ }))
+    expect(print).not.toHaveBeenCalled()
+    expect(img.getAttribute('loading')).toBe('eager')
+    expect(screen.getByRole('button', { name: /사진 불러오는 중/ })).toBeDisabled()
+
+    img.dispatchEvent(new Event('load'))
+    const ready = await screen.findByRole('button', { name: /준비됐어요/ })
+    fireEvent.click(ready)
+    expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells home-screen app users on iOS to open it in Safari', () => {
+    vi.stubGlobal('navigator', { ...navigator, standalone: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })
+    render(<PrintButton />)
+    expect(screen.getByText(/Safari에서 열어/)).toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 })

@@ -1,7 +1,6 @@
 // src/presentation/components/yearbook/yearbook-book.tsx
 // 멤버 연말 일지 — "종이 다이어리" 한 권. 모바일 390px 기준, 인쇄(A5) 시 월마다 새 페이지.
 import { Fragment } from 'react'
-import Link from 'next/link'
 import type { Yearbook, YearbookEntry, YearbookMonth } from '@/domain/yearbook/build-yearbook'
 import type { YearbookRun } from '@/domain/yearbook/types'
 import { formatDay, shortDay } from './format'
@@ -11,6 +10,7 @@ import { quoteCandidates } from '@/domain/yearbook/month-quote'
 import type { Reflection } from '@/domain/yearbook/reflection'
 import { PrintButton } from './print-button'
 import { ReflectionSection } from './reflection-section'
+import { MonthEntries } from './month-entries'
 
 type Props = {
   yearbook: Yearbook
@@ -28,6 +28,7 @@ const PRINT_CSS = `
   .yb-page { break-before: page; }
   .yb-month { content-visibility: visible !important; }
   .yb-entry { break-inside: avoid; }
+  .yb-entries[hidden] { display: block !important; }
 }
 .yb-month { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
 `
@@ -60,14 +61,15 @@ export function YearbookBook({ yearbook: y, year, previewOf, reflection, canWrit
         <ol className="m-0 mt-4 list-none p-0">
           {y.months.map(m => (
             <li key={m.month}>
-              <Link
+              {/* Next Link 는 pushState 라 hashchange 가 안 생김 → 네이티브 a (그 달이 펼쳐지도록) */}
+              <a
                 href={`#m${m.month}`}
                 className={`${serif.className} flex min-h-11 items-center justify-between text-[17px]`}
                 style={{ borderBottom: `1px dotted ${paper.line}` }}
               >
                 <span>{m.month}월</span>
                 <span className="text-sm" style={{ color: paper.faint }}>{m.runs.length > 0 ? `${m.runs.length}편` : '쉼'}</span>
-              </Link>
+              </a>
             </li>
           ))}
         </ol>
@@ -151,9 +153,11 @@ function MonthChapter({ month: m }: { month: YearbookMonth }) {
         {photoRun && <p className="m-0 text-xs" style={{ color: paper.faint }}>이 달의 한 문장 · {m.runs.length}편의 기록</p>}
       </div>
 
-      <div className="mt-8 space-y-5">
-        {m.runs.map(r => <Entry key={r.id} run={r} />)}
-      </div>
+      {m.runs.length > 0 && (
+        <MonthEntries month={m.month} count={m.runs.length}>
+          {m.runs.map(r => <Entry key={r.id} run={r} />)}
+        </MonthEntries>
+      )}
     </section>
   )
 }

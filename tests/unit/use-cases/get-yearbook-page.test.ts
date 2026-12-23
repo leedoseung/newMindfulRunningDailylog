@@ -33,7 +33,7 @@ describe('GetYearbookPageUseCase', () => {
     const r = repo()
     const uc = new GetYearbookPageUseCase(r, async () => false)
     expect(await uc.execute({ year: 2026, viewerMemberId: 'me', previewMemberId: null, today: BEFORE }))
-      .toEqual({ kind: 'sealed', name: '가람', daysLeft: 8 })
+      .toEqual({ kind: 'sealed', name: '가람', daysLeft: 3 })
     expect(r.listRunsFull).not.toHaveBeenCalled()
     expect(r.getReflection).not.toHaveBeenCalled()
   })

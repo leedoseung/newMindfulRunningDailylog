@@ -42,7 +42,7 @@ describe('POST /api/yearbook/reflection', () => {
   })
 
   it('403 before the open date and after the edit period', async () => {
-    today.mockReturnValue('2026-12-27')
+    today.mockReturnValue('2026-12-22')
     expect((await POST(req(good))).status).toBe(403)
     today.mockReturnValue('2027-02-01')
     expect((await POST(req(good))).status).toBe(403)

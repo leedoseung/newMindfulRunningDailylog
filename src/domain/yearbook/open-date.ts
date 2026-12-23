@@ -8,8 +8,8 @@ export const YEARBOOK_YEAR = 2026
 /** 2026 데이터는 2월부터 존재 — 연간 일지는 2~12월. */
 export const YEARBOOK_MONTHS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
-/** 멤버 공개일: 12월 마지막 주 월요일(KST). 관리자는 미리보기를 위해 항상 열림. */
-export const YEARBOOK_OPENS_AT_KST = '2026-12-28'
+/** 멤버 공개일(KST). 원래 12/28 예정이었으나 12/23로 앞당김. 관리자는 미리보기를 위해 항상 열림. */
+export const YEARBOOK_OPENS_AT_KST = '2026-12-23'
 
 /** todayKst: 'YYYY-MM-DD' (src/lib/kst.ts kstToday()). ISO 날짜라 문자열 비교로 충분. */
 export function isYearbookOpen(todayKst: string, isAdmin: boolean): boolean {

@@ -49,8 +49,8 @@ describe('validateReflection', () => {
 
 describe('isReflectionEditable', () => {
   it('is editable from the open date through the banner period', () => {
-    expect(isReflectionEditable('2026-12-27')).toBe(false)
-    expect(isReflectionEditable('2026-12-28')).toBe(true)
+    expect(isReflectionEditable('2026-12-22')).toBe(false)
+    expect(isReflectionEditable('2026-12-23')).toBe(true)
     expect(isReflectionEditable('2027-01-31')).toBe(true)
     expect(isReflectionEditable('2027-02-01')).toBe(false)
   })

@@ -6,7 +6,8 @@ import { kstToday } from '../_shared/kst.ts'
 import webpush from 'npm:web-push@3'
 
 const YEAR = 2026
-const OPENS_AT_KST = '2026-12-28' // src/domain/yearbook/open-date.ts 와 동일하게 유지
+// 일지는 12/23 공개, 알림은 다음 날 아침에 1회 (cron 20261223_cron_yearbook_push.sql 과 같은 날)
+const PUSH_ON_KST = '2026-12-24'
 
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
@@ -38,8 +39,8 @@ Deno.serve(async (req: Request) => {
 
   const today = kstToday()
   // 공개일 당일에만 발송 — 공개 전엔 "봉인" 화면이 뜨고, 이후 재호출로 중복 발송되지 않게.
-  if (today !== OPENS_AT_KST) {
-    return new Response(JSON.stringify({ ok: false, reason: 'only on open date', today }), { status: 200 })
+  if (today !== PUSH_ON_KST) {
+    return new Response(JSON.stringify({ ok: false, reason: 'only on push date', today }), { status: 200 })
   }
 
   const supabase = createServiceRoleClient()

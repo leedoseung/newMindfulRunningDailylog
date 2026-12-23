@@ -1,5 +1,5 @@
 // src/application/use-cases/get-yearbook-page.ts
-// 멤버 연말 일지 — 본인만, 공개일(12월 마지막 주 월요일)부터. 관리자는 아무 멤버나 미리보기.
+// 멤버 연말 일지 — 본인만, 공개일(YEARBOOK_OPENS_AT_KST)부터. 관리자는 아무 멤버나 미리보기.
 import { YEARBOOK_YEAR, daysUntilOpen, isYearbookOpen } from '@/domain/yearbook/open-date'
 import { buildYearbook, type Yearbook } from '@/domain/yearbook/build-yearbook'
 import type { IYearbookPageRepository } from '@/domain/repositories/yearbook-repository'

@@ -105,7 +105,7 @@ describe('<YearbookBook>', () => {
 describe('<YearbookSealed>', () => {
   it('shows the open date and days left', () => {
     render(<YearbookSealed name="가람" daysLeft={8} />)
-    expect(screen.getByText(/12월 28일 월요일/)).toBeInTheDocument()
+    expect(screen.getByText(/12월 23일 수요일/)).toBeInTheDocument()
     expect(screen.getByText('D-8')).toBeInTheDocument()
   })
 })

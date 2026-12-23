@@ -11,6 +11,7 @@ import type { Reflection } from '@/domain/yearbook/reflection'
 import { PrintButton } from './print-button'
 import { ReflectionSection } from './reflection-section'
 import { MonthEntries } from './month-entries'
+import { buildShareBase } from '@/domain/yearbook/share-summary'
 
 type Props = {
   yearbook: Yearbook
@@ -28,9 +29,9 @@ const PRINT_CSS = `
   .yb-page { break-before: page; }
   .yb-month { content-visibility: visible !important; }
   .yb-entry { break-inside: avoid; }
-  .yb-entries[hidden] { display: block !important; }
 }
 .yb-month { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+@media screen { .yb-entries[data-folded] { display: none; } }
 `
 
 export function YearbookBook({ yearbook: y, year, previewOf, reflection, canWriteReflection }: Props) {
@@ -103,7 +104,13 @@ export function YearbookBook({ yearbook: y, year, previewOf, reflection, canWrit
       )}
 
       {/* 7. 나의 회고 — 멤버가 직접 쓰는 마지막 장 */}
-      <ReflectionSection name={y.name} year={year} initial={reflection} canWrite={canWriteReflection} />
+      <ReflectionSection
+        name={y.name}
+        year={year}
+        initial={reflection}
+        canWrite={canWriteReflection}
+        share={previewOf ? null : buildShareBase(y, year)}
+      />
 
       <div className="flex justify-center px-8 pt-6"><PrintButton /></div>
     </main>

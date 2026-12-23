@@ -63,23 +63,25 @@ describe('<YearbookBook>', () => {
 
   it('keeps each month folded under its cover until tapped, then folds back', () => {
     render(<YearbookBook {...base} />)
-    expect(screen.queryByRole('article', { name: '첫 런' })).not.toBeInTheDocument()
     const feb = screen.getByRole('region', { name: '2월' })
     const open = within(feb).getByRole('button', { name: /^2월 일지 펼치기 · 1편/ })
+    const panel = document.getElementById(open.getAttribute('aria-controls') ?? '')
     expect(open).toHaveAttribute('aria-expanded', 'false')
+    expect(panel).toHaveAttribute('data-folded')
     fireEvent.click(open)
-    expect(screen.getByRole('article', { name: '첫 런' })).toBeInTheDocument()
+    expect(panel).not.toHaveAttribute('data-folded')
     const fold = within(feb).getByRole('button', { name: '2월 접기 ▲' })
     expect(fold).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(fold)
-    expect(screen.queryByRole('article', { name: '첫 런' })).not.toBeInTheDocument()
+    expect(panel).toHaveAttribute('data-folded')
   })
 
   it('opens a month when its table-of-contents link is followed', () => {
     render(<YearbookBook {...base} />)
     window.location.hash = '#m12'
     fireEvent(window, new HashChangeEvent('hashchange'))
-    expect(screen.getByRole('article', { name: '마지막 런' })).toBeInTheDocument()
+    const dec = screen.getByRole('region', { name: '12월' })
+    expect(within(dec).getByRole('button', { name: /^12월 일지 접기/ })).toHaveAttribute('aria-expanded', 'true')
     window.location.hash = ''
   })
 
@@ -88,9 +90,13 @@ describe('<YearbookBook>', () => {
     expect(within(screen.getByRole('region', { name: '5월' })).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('prints every month unfolded', () => {
+  it('prints every month unfolded: folded entries stay in the page and are hidden on screen only', () => {
     const { container } = render(<YearbookBook {...base} />)
-    expect(container.querySelector('style')?.textContent).toMatch(/\.yb-entries\[hidden\]\s*\{\s*display:\s*block/)
+    // Tailwind preflight 의 [hidden]{display:none!important} 는 layer 안이라 인쇄 CSS 로 못 이김 → hidden 속성 금지
+    expect(container.querySelector('.yb-entries[hidden]')).toBeNull()
+    expect(screen.getByRole('article', { name: '첫 런', hidden: true })).toBeInTheDocument()
+    const css = container.querySelector('style')?.textContent ?? ''
+    expect(css).toMatch(/@media screen\s*\{\s*\.yb-entries\[data-folded\]\s*\{\s*display:\s*none/)
   })
 
   it('lays out before/during/after as label + text columns so wrapped lines stay aligned', () => {
@@ -125,6 +131,14 @@ describe('<YearbookBook>', () => {
     const form = screen.getByRole('region', { name: /직접 적어볼까요/ })
     expect(ends.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('button', { name: '회고 남기기' })).toBeInTheDocument()
+  })
+
+  it('offers the Instagram story card to the member, but not in admin preview', () => {
+    const { unmount } = render(<YearbookBook {...base} canWriteReflection />)
+    expect(screen.getByRole('region', { name: '인스타에 공유하기' })).toBeInTheDocument()
+    unmount()
+    render(<YearbookBook {...base} previewOf="가람" />)
+    expect(screen.queryByRole('region', { name: '인스타에 공유하기' })).not.toBeInTheDocument()
   })
 
   it('shows a saved reflection read-only in admin preview', () => {
